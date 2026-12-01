@@ -4,6 +4,7 @@ using SonicMemoryMaps.API.Contracts.AudioUploads;
 using SonicMemoryMaps.API.DTOs.AudioUploads;
 using SonicMemoryMaps.Application.Abstractions;
 using SonicMemoryMaps.Application.Memories;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace SonicMemoryMaps.API.Controllers;
 
@@ -17,6 +18,7 @@ public sealed class AudioUploadsController(
     [ProducesResponseType<AudioUploadResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [EnableRateLimiting("audio-upload-authorization")]
     public async Task<IActionResult> CreateUploadAuthorization(
         [FromBody] CreateAudioUploadRequest request,
         CancellationToken cancellationToken)
@@ -38,6 +40,9 @@ public sealed class AudioUploadsController(
             result.Data.ObjectPath,
             result.Data.UploadUrl,
             result.Data.ExpiresAt);
+
+        Response.Headers["Cache-Control"] = "no-store";
+        Response.Headers["Pragma"] = "no-cache";
 
         return Ok(response);
     }

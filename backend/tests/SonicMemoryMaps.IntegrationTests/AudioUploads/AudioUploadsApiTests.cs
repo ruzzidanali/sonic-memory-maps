@@ -48,6 +48,14 @@ public sealed class AudioUploadsApiTests(
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
+        Assert.Equal(
+            "no-store",
+            response.Headers.CacheControl?.ToString());
+
+        Assert.Contains(
+            response.Headers.Pragma,
+            directive => directive.Name == "no-cache");
+
         var result = await response.Content
             .ReadFromJsonAsync<AudioUploadResponse>();
 
@@ -77,6 +85,39 @@ public sealed class AudioUploadsApiTests(
         Assert.Equal(
             "audio/mp4",
             factory.AudioStorageService.LastContentType);
+    }
+
+    [Fact]
+    public async Task CreateUploadAuthorization_WhenStorageThrows_ReturnsSafeProblemDetails()
+    {
+        const string sensitiveMessage = "SENSITIVE_TEST_EXCEPTION_DO_NOT_EXPOSE";
+
+        factory.AudioStorageService.CreateAuthorizationException =
+            new InvalidOperationException(sensitiveMessage);
+
+        try
+        {
+            using var client = factory.CreateClient();
+            using var request = CreateAuthenticatedRequest(Guid.NewGuid());
+
+            using var response = await client.SendAsync(request);
+
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+
+            Assert.Equal(
+                "application/problem+json",
+                response.Content.Headers.ContentType?.MediaType);
+
+            Assert.DoesNotContain(sensitiveMessage, body);
+            Assert.DoesNotContain("System.InvalidOperationException", body);
+            Assert.DoesNotContain("FakeAudioStorageService.cs", body);
+        }
+        finally
+        {
+            factory.AudioStorageService.Reset();
+        }
     }
 
     [Theory]

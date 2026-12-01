@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using Microsoft.IdentityModel.Tokens;
 using SonicMemoryMaps.IntegrationTests.Factory;
 
@@ -124,6 +125,42 @@ public sealed class AuthenticationTests
     }
 
     [Fact]
+    public async Task AuthMe_WithHs256Token_ReturnsUnauthorized()
+    {
+        // Arrange
+        var securityKey = new SymmetricSecurityKey(
+            System.Text.Encoding.UTF8.GetBytes(
+                "test-secret-key-that-is-long-enough-for-hs256"));
+
+        var credentials = new SigningCredentials(
+            securityKey,
+            SecurityAlgorithms.HmacSha256);
+
+        var jwt = new JwtSecurityToken(
+            issuer: _factory.TestIssuer,
+            audience: _factory.TestAudience,
+            claims:
+            [
+                new Claim("sub", Guid.NewGuid().ToString()),
+                new Claim("email", "test@example.com"),
+                new Claim("role", "authenticated")
+            ],
+            notBefore: DateTime.UtcNow.AddMinutes(-1),
+            expires: DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: credentials);
+
+        var token = new JwtSecurityTokenHandler().WriteToken(jwt);
+
+        // Act
+        var response = await SendAuthenticatedRequestAsync(token);
+
+        // Assert
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            response.StatusCode);
+    }
+
+    [Fact]
     public async Task DatabaseHealth_WithoutToken_ReturnsUnauthorized()
     {
         using var client = _factory.CreateClient();
@@ -142,6 +179,43 @@ public sealed class AuthenticationTests
 
         var response = await client.GetAsync("/auth/me");
 
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AuthMe_WithInvalidSigningKey_ReturnsUnauthorized()
+    {
+        // Arrange
+        using var attackerKey =
+            ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+        var attackerSigningKey = new ECDsaSecurityKey(attackerKey);
+
+        var credentials = new SigningCredentials(
+            attackerSigningKey,
+            SecurityAlgorithms.EcdsaSha256);
+
+        var jwt = new JwtSecurityToken(
+            issuer: _factory.TestIssuer,
+            audience: _factory.TestAudience,
+            claims:
+            [
+                new Claim("sub", Guid.NewGuid().ToString()),
+            new Claim("email", "test@example.com"),
+            new Claim("role", "authenticated")
+            ],
+            notBefore: DateTime.UtcNow.AddMinutes(-1),
+            expires: DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: credentials);
+
+        var token = new JwtSecurityTokenHandler().WriteToken(jwt);
+
+        // Act
+        var response = await SendAuthenticatedRequestAsync(token);
+
+        // Assert
         Assert.Equal(
             HttpStatusCode.Unauthorized,
             response.StatusCode);

@@ -53,6 +53,7 @@ public sealed class MemoryReportConfiguration
                 value => FromDatabase(value))
             .HasMaxLength(20)
             .HasDefaultValueSql("'pending'")
+            .HasSentinel((ReportStatus)(-1))
             .IsRequired();
 
         entity.Property(x => x.CreatedAt)

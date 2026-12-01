@@ -73,25 +73,92 @@ public sealed class CurrentUserTests
         Assert.True(currentUser.IsAuthenticated);
     }
 
-    private static DefaultHttpContext CreateAuthenticatedContext(
-        string userId,
-        string email)
+    [Fact]
+    public void UserId_WithoutSubClaim_ReturnsNull()
     {
-        var claims = new[]
+        var context = CreateAuthenticatedContext(
+            null,
+            "user@example.com");
+
+        var currentUser = new CurrentUser(
+            new HttpContextAccessor { HttpContext = context });
+
+        Assert.Null(currentUser.UserId);
+    }
+
+    [Fact]
+    public void UserId_WithInvalidSubClaim_ReturnsNull()
+    {
+        var context = CreateAuthenticatedContext(
+            "not-a-guid",
+            "user@example.com");
+
+        var currentUser = new CurrentUser(
+            new HttpContextAccessor { HttpContext = context });
+
+        Assert.Null(currentUser.UserId);
+    }
+
+    [Fact]
+    public void Email_WithoutEmailClaim_ReturnsNull()
+    {
+        var context = CreateAuthenticatedContext(
+            Guid.NewGuid().ToString(),
+            null);
+
+        var currentUser = new CurrentUser(
+            new HttpContextAccessor { HttpContext = context });
+
+        Assert.Null(currentUser.Email);
+    }
+
+    [Fact]
+    public void IsAuthenticated_WithoutAuthenticatedIdentity_ReturnsFalse()
+    {
+        var context = new DefaultHttpContext
         {
-            new Claim("sub", userId),
-            new Claim("email", email)
+            User = new ClaimsPrincipal(new ClaimsIdentity())
         };
+
+        var currentUser = new CurrentUser(
+            new HttpContextAccessor { HttpContext = context });
+
+        Assert.False(currentUser.IsAuthenticated);
+    }
+
+    [Fact]
+    public void Properties_WithoutHttpContext_ReturnSafeDefaults()
+    {
+        var currentUser = new CurrentUser(
+            new HttpContextAccessor
+            {
+                HttpContext = null
+            });
+
+        Assert.False(currentUser.IsAuthenticated);
+        Assert.Null(currentUser.UserId);
+        Assert.Null(currentUser.Email);
+    }
+
+    private static DefaultHttpContext CreateAuthenticatedContext(
+    string? userId,
+    string? email)
+    {
+        var claims = new List<Claim>();
+
+        if (userId is not null)
+            claims.Add(new Claim("sub", userId));
+
+        if (email is not null)
+            claims.Add(new Claim("email", email));
 
         var identity = new ClaimsIdentity(
             claims,
             authenticationType: "Test");
 
-        var context = new DefaultHttpContext
+        return new DefaultHttpContext
         {
             User = new ClaimsPrincipal(identity)
         };
-
-        return context;
     }
 }

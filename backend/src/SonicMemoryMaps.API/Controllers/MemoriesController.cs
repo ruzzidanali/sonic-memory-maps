@@ -131,6 +131,9 @@ public sealed class MemoriesController(
             result.Data.PlaybackUrl,
             result.Data.ExpiresAt);
 
+        Response.Headers["Cache-Control"] = "no-store";
+        Response.Headers["Pragma"] = "no-cache";
+
         return Ok(response);
     }
 
@@ -225,7 +228,7 @@ public sealed class MemoriesController(
             MemoryServiceStatus.NotFound =>
                 NotFound(new ProblemDetails
                 {
-                    Title = "Uploaded audio not found",
+                    Title = "Memory not found",
                     Detail = result.Error,
                     Status = StatusCodes.Status404NotFound
                 }),

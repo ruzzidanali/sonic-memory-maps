@@ -51,7 +51,8 @@ public sealed class FriendshipConfiguration : IEntityTypeConfiguration<Friendshi
                 value => ToDatabase(value),
                 value => FromDatabase(value))
             .HasMaxLength(20)
-            .HasDefaultValueSql("'pending'");
+            .HasDefaultValueSql("'pending'")
+            .HasSentinel((FriendshipStatus)(-1));
 
         entity.Property(x => x.CreatedAt)
             .HasColumnName("created_at")

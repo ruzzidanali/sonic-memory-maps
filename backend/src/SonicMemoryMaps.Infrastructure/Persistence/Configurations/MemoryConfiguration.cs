@@ -86,7 +86,8 @@ public sealed class MemoryConfiguration : IEntityTypeConfiguration<Memory>
                 value => ToVisibilityDatabase(value),
                 value => FromVisibilityDatabase(value))
             .HasMaxLength(20)
-            .HasDefaultValueSql("'public'");
+            .HasDefaultValueSql("'public'")
+            .HasSentinel((MemoryVisibility)(-1));
 
         entity.Property(x => x.NotificationRadiusMeters)
             .HasColumnName("notification_radius_meters")
@@ -98,7 +99,8 @@ public sealed class MemoryConfiguration : IEntityTypeConfiguration<Memory>
                 value => ToModerationDatabase(value),
                 value => FromModerationDatabase(value))
             .HasMaxLength(20)
-            .HasDefaultValueSql("'pending'");
+            .HasDefaultValueSql("'pending'")
+            .HasSentinel((ModerationStatus)(-1));
 
         entity.Property(x => x.CreatedAt)
             .HasColumnName("created_at")

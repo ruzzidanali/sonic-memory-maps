@@ -10,6 +10,7 @@ using SonicMemoryMaps.Domain.Enums;
 using SonicMemoryMaps.IntegrationTests.Factory;
 using NetTopologySuite.Geometries;
 using SonicMemoryMaps.Domain.Entities;
+using Microsoft.AspNetCore.Mvc;
 using Xunit;
 
 namespace SonicMemoryMaps.IntegrationTests.Memories;
@@ -433,6 +434,21 @@ public sealed class MemoriesApiTests(
         using var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+
+        var problem = await response.Content.ReadFromJsonAsync<
+            Dictionary<string, System.Text.Json.JsonElement>>();
+
+        Assert.NotNull(problem);
+        Assert.Equal(
+            "Memory not found",
+            problem["title"].GetString());
+
+        Assert.Equal(
+            404,
+            problem["status"].GetInt32());
     }
 
     [Fact]
@@ -543,6 +559,14 @@ public sealed class MemoriesApiTests(
         using var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        Assert.Equal(
+            "no-store",
+            response.Headers.CacheControl?.ToString());
+
+        Assert.Contains(
+            response.Headers.Pragma,
+            directive => directive.Name == "no-cache");
 
         var result = await response.Content
             .ReadFromJsonAsync<MemoryPlaybackResponse>();

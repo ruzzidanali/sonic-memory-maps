@@ -31,6 +31,13 @@ public sealed class SupabaseAudioStorageService : IAudioStorageService
     private readonly SupabaseOptions _supabaseOptions;
     private readonly SupabaseStorageOptions _storageOptions;
 
+    private void ConfigureRequest(HttpRequestMessage request)
+    {
+        request.Headers.Add("apikey", _supabaseOptions.SecretKey);
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", _supabaseOptions.SecretKey);
+    }
+
     public SupabaseAudioStorageService(
         HttpClient httpClient,
         IOptions<SupabaseOptions> supabaseOptions,
@@ -80,7 +87,7 @@ public sealed class SupabaseAudioStorageService : IAudioStorageService
             HttpMethod.Post,
             requestUrl);
 
-        request.Headers.Add("apikey", _supabaseOptions.SecretKey);
+        ConfigureRequest(request);
 
         request.Content = new StringContent(
             "{}",
@@ -190,7 +197,7 @@ public sealed class SupabaseAudioStorageService : IAudioStorageService
             HttpMethod.Post,
             requestUrl);
 
-        request.Headers.Add("apikey", _supabaseOptions.SecretKey);
+        ConfigureRequest(request);
 
         request.Content = new StringContent(
             """{"expiresIn":300}""",
@@ -303,7 +310,7 @@ public sealed class SupabaseAudioStorageService : IAudioStorageService
             HttpMethod.Get,
             requestUrl);
 
-        request.Headers.Add("apikey", _supabaseOptions.SecretKey);
+        ConfigureRequest(request);
 
         using var response = await _httpClient.SendAsync(
             request,
@@ -311,6 +318,33 @@ public sealed class SupabaseAudioStorageService : IAudioStorageService
 
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
+
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+        {
+            var errorBody = await response.Content.ReadAsStringAsync(
+                cancellationToken);
+
+            try
+            {
+                using var errorJson = JsonDocument.Parse(errorBody);
+                var errorRoot = errorJson.RootElement;
+
+                if (errorRoot.ValueKind == JsonValueKind.Object &&
+                    errorRoot.TryGetProperty("code", out var codeElement) &&
+                    codeElement.ValueKind == JsonValueKind.String &&
+                    string.Equals(
+                        codeElement.GetString(),
+                        "NoSuchKey",
+                        StringComparison.Ordinal))
+                {
+                    return null;
+                }
+            }
+            catch (JsonException)
+            {
+                // Invalid JSON is not treated as a missing object.
+            }
+        }
 
         if (!response.IsSuccessStatusCode)
         {
@@ -328,8 +362,7 @@ public sealed class SupabaseAudioStorageService : IAudioStorageService
 
         var root = json.RootElement;
 
-        if (!root.TryGetProperty("name", out var nameElement) ||
-            !root.TryGetProperty("metadata", out var metadataElement))
+        if (!root.TryGetProperty("name", out var nameElement))
         {
             throw new InvalidOperationException(
                 "Supabase Storage returned incomplete object metadata.");
@@ -346,7 +379,7 @@ public sealed class SupabaseAudioStorageService : IAudioStorageService
                 "Supabase Storage returned an unexpected object path.");
         }
 
-        if (!metadataElement.TryGetProperty("size", out var sizeElement) ||
+        if (!root.TryGetProperty("size", out var sizeElement) ||
             !sizeElement.TryGetInt64(out var sizeBytes))
         {
             throw new InvalidOperationException(
@@ -361,7 +394,7 @@ public sealed class SupabaseAudioStorageService : IAudioStorageService
                 "Supabase Storage returned an object with an invalid size.");
         }
 
-        if (!metadataElement.TryGetProperty("mimetype", out var mimeElement))
+        if (!root.TryGetProperty("content_type", out var mimeElement))
         {
             throw new InvalidOperationException(
                 "Supabase Storage did not return the object MIME type.");

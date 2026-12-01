@@ -53,6 +53,10 @@ public sealed class SupabaseAudioStorageServiceTests
                 SecretKey,
                 request.Headers.GetValues("apikey").Single());
 
+            Assert.Equal(
+                new AuthenticationHeaderValue("Bearer", SecretKey),
+                request.Headers.Authorization);
+
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
@@ -337,6 +341,10 @@ public sealed class SupabaseAudioStorageServiceTests
                 SecretKey,
                 request.Headers.GetValues("apikey").Single());
 
+            Assert.Equal(
+                new AuthenticationHeaderValue("Bearer", SecretKey),
+                request.Headers.Authorization);
+
             var requestBody = await request.Content!.ReadAsStringAsync();
 
             Assert.Contains("\"expiresIn\":300", requestBody);
@@ -596,16 +604,22 @@ public sealed class SupabaseAudioStorageServiceTests
                 SecretKey,
                 request.Headers.GetValues("apikey").Single());
 
+            Assert.Equal(
+                new AuthenticationHeaderValue("Bearer", SecretKey),
+                request.Headers.Authorization);
+
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
                     $$"""
                 {
+                    "id": "7dd8656b-96fa-4c87-9061-c5c3521c1169",
                     "name": "{{expectedPath}}",
-                    "metadata": {
-                        "size": 1024000,
-                        "mimetype": "audio/mpeg"
-                    }
+                    "version": "0a9fc6b5-04ad-4921-a906-792d658f81a1",
+                    "bucket_id": "memory-audio",
+                    "size": 1024000,
+                    "content_type": "audio/mpeg",
+                    "metadata": {}
                 }
                 """)
             });
@@ -643,6 +657,52 @@ public sealed class SupabaseAudioStorageServiceTests
 
         // Assert
         Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task GetObjectMetadataAsync_ReturnsNullWhenStorageReturnsNoSuchKey()
+    {
+        // Arrange
+        var handler = new FakeHttpMessageHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent(
+                    """{"code":"NoSuchKey","error":"not_found"}""")
+            }));
+
+        var service = CreateService(handler);
+
+        // Act
+        var result = await service.GetObjectMetadataAsync(
+            UserId,
+            MemoryId,
+            "audio/mpeg");
+
+        // Assert
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task GetObjectMetadataAsync_ThrowsWhenStorageReturnsUnrelatedBadRequest()
+    {
+        // Arrange
+        var handler = new FakeHttpMessageHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent(
+                    """{"code":"InvalidKey","error":"invalid_request"}""")
+            }));
+
+        var service = CreateService(handler);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            service.GetObjectMetadataAsync(
+                UserId,
+                MemoryId,
+                "audio/mpeg"));
+
+        Assert.Contains("400", exception.Message);
     }
 
     [Fact]
@@ -722,10 +782,9 @@ public sealed class SupabaseAudioStorageServiceTests
                     """
                 {
                     "name": "another-user/another-memory.mp3",
-                    "metadata": {
-                        "size": 1024000,
-                        "mimetype": "audio/mpeg"
-                    }
+                    "size": 1024000,
+                    "content_type": "audio/mpeg",
+                    "metadata": {}
                 }
                 """)
             }));
@@ -780,10 +839,9 @@ public sealed class SupabaseAudioStorageServiceTests
                     $$"""
                 {
                     "name": "{{expectedPath}}",
-                    "metadata": {
-                        "size": "invalid",
-                        "mimetype": "audio/mpeg"
-                    }
+                    "size": "invalid",
+                    "content_type": "audio/mpeg",
+                    "metadata": {}
                 }
                 """)
             }));
@@ -811,10 +869,9 @@ public sealed class SupabaseAudioStorageServiceTests
                     $$"""
                 {
                     "name": "{{expectedPath}}",
-                    "metadata": {
-                        "size": -1,
-                        "mimetype": "audio/mpeg"
-                    }
+                    "size": -1,
+                    "content_type": "audio/mpeg",
+                    "metadata": {}
                 }
                 """)
             }));
@@ -840,9 +897,8 @@ public sealed class SupabaseAudioStorageServiceTests
                     $$"""
                 {
                     "name": "{{expectedPath}}",
-                    "metadata": {
-                        "size": 1024
-                    }
+                    "size": 1024,
+                    "metadata": {}
                 }
                 """)
             }));
@@ -868,10 +924,9 @@ public sealed class SupabaseAudioStorageServiceTests
                     $$"""
                 {
                     "name": "{{expectedPath}}",
-                    "metadata": {
-                        "size": 1024,
-                        "mimetype": ""
-                    }
+                    "size": 1024,
+                    "content_type": "",
+                    "metadata": {}
                 }
                 """)
             }));
@@ -897,10 +952,9 @@ public sealed class SupabaseAudioStorageServiceTests
                     $$"""
                 {
                     "name": "{{expectedPath}}",
-                    "metadata": {
-                        "size": 1024,
-                        "mimetype": "audio/wav"
-                    }
+                    "size": 1024,
+                    "content_type": "audio/wav",
+                    "metadata": {}
                 }
                 """)
             }));

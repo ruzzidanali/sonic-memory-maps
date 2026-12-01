@@ -24,6 +24,8 @@ public sealed class FakeAudioStorageService : IAudioStorageService
 
     public string? LastDownloadContentType { get; private set; }
 
+    public Exception? CreateAuthorizationException { get; set; }
+
     public Task<AudioUploadAuthorization> CreateUploadAuthorizationAsync(
         Guid userId,
         Guid memoryId,
@@ -31,6 +33,11 @@ public sealed class FakeAudioStorageService : IAudioStorageService
         CancellationToken cancellationToken = default)
     {
         CreateAuthorizationCallCount++;
+
+        if (CreateAuthorizationException is not null)
+        {
+            throw CreateAuthorizationException;
+        }
 
         LastUserId = userId;
         LastMemoryId = memoryId;
@@ -95,5 +102,7 @@ public sealed class FakeAudioStorageService : IAudioStorageService
         CreateDownloadAuthorizationCallCount = 0;
         LastDownloadUserId = null;
         LastDownloadMemoryId = null;
+
+        CreateAuthorizationException = null;
     }
 }

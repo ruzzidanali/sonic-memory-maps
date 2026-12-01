@@ -300,11 +300,6 @@ CREATE POLICY "profiles_update_own" ON "public"."profiles"
   USING ((id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid))
   WITH CHECK ((id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid));
 
-CREATE EVENT TRIGGER "ensure_rls"
-  ON ddl_command_end
-  WHEN TAG IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
-  EXECUTE FUNCTION "public"."rls_auto_enable"();
-
 COMMENT ON EXTENSION "postgis" IS 'PostGIS geometry and geography spatial types and functions';
 
 REVOKE ALL ON FUNCTION "public"."ensure_profile_for_user"(uuid) FROM PUBLIC;

@@ -65,7 +65,9 @@ public sealed class SonicMemoryMapsApiFactory
             ["ConnectionStrings:SonicMemoryMaps"] =
                 "Host=localhost;Port=5432;" +
                 "Database=sonic_memory_maps_test;" +
-                "Username=test;Password=test;Timeout=1;"
+                "Username=test;Password=test;Timeout=1;",
+
+            ["Cors:AllowedOrigins:0"] = "https://localhost:5001",
         };
 
         var earlyConfiguration = new ConfigurationBuilder()
