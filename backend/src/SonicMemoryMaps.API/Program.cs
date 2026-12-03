@@ -286,11 +286,8 @@ app.UseExceptionHandler();
 // Swagger - Development Only
 // --------------------------------------------------
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+app.UseSwagger();
+app.UseSwaggerUI();
 
 // --------------------------------------------------
 // HSTS - Production
